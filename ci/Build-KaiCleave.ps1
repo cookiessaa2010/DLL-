@@ -34,7 +34,7 @@ foreach ($project in @("$src/KaiCleave.csproj","$checks/KaiCleaveChecks.csproj")
     & dotnet build $project -c Release --nologo
     if ($LASTEXITCODE -ne 0) { throw "Build failed $project" }
 }
-& "$checks/bin/Release/net472/KaiCleaveChecks.exe"
+& "$checks/bin/Release/net472/KaiCleaveChecks.exe" "$src/obj/Release/net472/KaiCleave.references.txt" "$src/bin/Release/net472/KaiCleave.dll"
 if ($LASTEXITCODE -ne 0) { throw 'Checks failed' }
 $dll = "$src/bin/Release/net472/KaiCleave.dll"
 $identity = [System.Reflection.AssemblyName]::GetAssemblyName($dll)
@@ -43,6 +43,19 @@ $files = @('SubModule.xml','KaiCleave.ini','README_RU.txt','README_ENG.txt','LAN
 New-Item -ItemType Directory -Force -Path $bin | Out-Null
 foreach ($item in $files) { Copy-Item -LiteralPath "$src/$item" -Destination $module }
 Copy-Item -LiteralPath $dll -Destination $bin
+# Run the actual batch script in an isolated folder with a standard-input choice.
+$languageTest = Join-Path $root ([guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $languageTest | Out-Null
+Copy-Item "$module/LANGUAGE_SWITCH_RU_ENG.bat" $languageTest
+Push-Location $languageTest
+try {
+    foreach ($key in @('1','2','1','2')) {
+        $want = if ($key -eq '1') { 'RU' } else { 'ENG' }
+        $key | & cmd.exe /d /c LANGUAGE_SWITCH_RU_ENG.bat
+        if ($LASTEXITCODE -ne 0 -or (Get-Content 'LANGUAGE.current.txt' -Raw).Trim() -cne $want) { throw "Language switch failed $want" }
+        Write-Host "Language test passed $want"
+    }
+} finally { Pop-Location }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = Join-Path $root "$name.zip"
 $built = Join-Path $root "$([guid]::NewGuid()).zip"

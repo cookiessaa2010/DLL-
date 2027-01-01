@@ -18,5 +18,9 @@
     <PackageReference Include="Lib.Harmony" Version="2.4.2" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
+  <Target Name="RecordKaiCleaveReferences" AfterTargets="Build">
+    <WriteLinesToFile File="$(IntermediateOutputPath)KaiCleave.references.txt"
+                      Lines="@(ReferencePath->'%(FullPath)')" Overwrite="true" />
+  </Target>
 </Project>
 

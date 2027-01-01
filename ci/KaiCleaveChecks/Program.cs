@@ -112,11 +112,12 @@ internal static class Program
         Check(bad.Stop() && bad.Dropped==1 && bad.Error!=null,"write error");
     }
 
-    public static void Main()
+    public static void Main(string[] args)
     {
         string dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"))).FullName;
         try
         {
+            Contracts.Verify(args[0],args[1]);
             SwingCases();
             FileCases(dir);
             Console.WriteLine("KaiCleave checks passed = " + _checks);
