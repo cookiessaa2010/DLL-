@@ -1,7 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
 <Module>
-  <Name value="Kai Cleave - Full Damage Through Crowd" />
+  <Name value="Kai Cleave" />
   <Id value="KaiCleave" />
-  <Version value="v0.3.1" />
+  <Version value="v1.3.15.32" />
+  <SingleplayerModule value="true" />
+  <MultiplayerModule value="false" />
+  <Official value="false" />
   <ModuleCategory value="Singleplayer" />
   <DependedModules>
     <DependedModule Id="Bannerlord.Harmony" DependentVersion="v2.4.2.248" />
@@ -11,7 +15,7 @@
   </DependedModules>
   <SubModules>
     <SubModule>
-      <Name value="KaiCleave" />
+      <Name value="Kai Cleave" />
       <DLLName value="KaiCleave.dll" />
       <SubModuleClassType value="KaiCleave.SubModule" />
       <Tags>
@@ -20,4 +24,5 @@
       </Tags>
     </SubModule>
   </SubModules>
+  <Xmls />
 </Module>

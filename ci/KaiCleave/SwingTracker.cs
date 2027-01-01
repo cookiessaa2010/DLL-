@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using TaleWorlds.MountAndBlade;
 
@@ -6,128 +5,130 @@ namespace KaiCleave
 {
     internal static class SwingTracker
     {
-        private sealed class SwingState
+        // Do not retain native agents after the mission. The reference also distinguishes
+        // a respawn from an old occupant of the same agent index.
+        private static readonly Dictionary<int, Entry> States = new Dictionary<int, Entry>();
+        private static readonly object Sync = new object();
+
+        private sealed class Entry
         {
-            internal int WeaponSlot;
-            internal Agent.UsageDirection AttackDirection;
-            internal float LastProgress;
-            internal long LastTicks;
-            internal readonly HashSet<int> Victims = new HashSet<int>();
-            internal int HitCount;
+            internal Agent Agent;
+            internal readonly SwingWindow Window = new SwingWindow();
         }
 
-        private static readonly Dictionary<int, SwingState> States = new Dictionary<int, SwingState>();
-        private static readonly object Sync = new object();
-        private const double SwingTimeoutMs = 900.0;
+        internal struct Reservation
+        {
+            internal SwingWindow Window;
+            internal int Id, Victim;
+        }
 
         internal static void Reset()
         {
-            lock (Sync)
-                States.Clear();
+            lock (Sync) States.Clear();
         }
 
-        internal static bool TryRegisterHit(
-            Agent attacker,
-            Agent victim,
-            in AttackCollisionData collisionData,
-            in MissionWeapon attackerWeapon)
-        {
-            if (attacker == null || victim == null)
-                return true;
+        private static int Ready(Agent.ActionStage stage, int bit) =>
+            stage == Agent.ActionStage.AttackReady || stage == Agent.ActionStage.AttackQuickReady ? bit : 0;
 
+        private static int Released(Agent.ActionStage stage, int bit) =>
+            stage == Agent.ActionStage.AttackRelease ? bit : 0;
+
+        private static void Sample(Agent agent, SwingWindow window)
+        {
+            var a = agent.GetCurrentActionStage(0);
+            var b = agent.GetCurrentActionStage(1);
+            window.Observe(Ready(a, 1) | Ready(b, 2), Released(a, 1) | Released(b, 2));
+        }
+
+        internal static void ObservePlayer(Agent player)
+        {
+            if (player == null || !player.IsActive()) return;
             lock (Sync)
             {
-                SwingState state = GetOrResetState(attacker, in collisionData);
+                if (States.TryGetValue(player.Index, out Entry entry) && ReferenceEquals(entry.Agent, player))
+                    Sample(player, entry.Window);
+            }
+        }
 
-                if (state.Victims.Contains(victim.Index))
+        // A contact can precede the tick which observes release. Sample on both paths.
+        private static SwingWindow Contact(Agent attacker, in AttackCollisionData data)
+        {
+            int index = attacker.Index;
+            if (!States.TryGetValue(index, out Entry entry) || !ReferenceEquals(entry.Agent, attacker))
+                States[index] = entry = new Entry { Agent = attacker };
+            SwingWindow window = entry.Window;
+            Sample(attacker, window);
+            int slot = data.AffectorWeaponSlotOrMissileIndex;
+            var mission = Mission.Current;
+            double seconds = mission != null ? mission.CurrentTime :
+                (double)System.Diagnostics.Stopwatch.GetTimestamp() / System.Diagnostics.Stopwatch.Frequency;
+            var reason = window.Contact(slot, (int)data.AttackDirection, data.AttackProgress, seconds);
+            if (reason != SwingBoundary.Same && KaiSettings.DebugLogging)
+                DebugLogger.Write("swing=" + window.Id + " reset=" + reason + " attacker=" + index +
+                    " slot=" + slot + " direction=" + data.AttackDirection + " progress=" + data.AttackProgress);
+            return window;
+        }
+
+        internal static bool TryRegisterHit(Agent attacker, Agent victim, in AttackCollisionData data,
+            out Reservation state)
+        {
+            state = default;
+            lock (Sync)
+            {
+                var swing = Contact(attacker, in data);
+                var result = swing.Register(victim.Index, KaiSettings.MaxTargetsPerSwing);
+                if (result != HitDecision.Accept)
                 {
-                    DebugLogger.Write("duplicate-suppressed attacker=" + attacker.Index + " victim=" + victim.Index +
-                                      " progress=" + collisionData.AttackProgress.ToString("0.000"));
+                    if (KaiSettings.DebugLogging)
+                        DebugLogger.Write((result == HitDecision.Duplicate ? "duplicate-suppressed" : "target-cap-suppressed") +
+                            " swing=" + swing.Id + " attacker=" + attacker.Index + " victim=" + victim.Index +
+                            " progress=" + data.AttackProgress + " count=" + swing.Count);
                     return false;
                 }
-
-                if (KaiSettings.MaxTargetsPerSwing > 0 && state.HitCount >= KaiSettings.MaxTargetsPerSwing)
-                {
-                    DebugLogger.Write("target-cap-suppressed attacker=" + attacker.Index + " victim=" + victim.Index +
-                                      " cap=" + KaiSettings.MaxTargetsPerSwing);
-                    return false;
-                }
-
-                state.Victims.Add(victim.Index);
-                state.HitCount++;
-                Touch(state, in collisionData);
+                state = new Reservation { Window = swing, Id = swing.Id, Victim = victim.Index };
                 return true;
             }
         }
 
-        internal static bool CanContinueAfterCurrent(
-            Agent attacker,
-            in AttackCollisionData collisionData,
-            in MissionWeapon attackerWeapon)
+        internal static void Complete(Reservation state, bool ran)
         {
-            if (attacker == null)
-                return false;
+            if (state.Window == null) return;
+            if (!ran)
+            {
+                lock (Sync) state.Window.Cancel(state.Id, state.Victim);
+            }
+            if (KaiSettings.DebugLogging)
+                DebugLogger.Write("register-result swing=" + state.Id + " victim=" + state.Victim + " original=" + ran);
+        }
 
+        internal static bool CanContinueAfterCurrent(Agent attacker, in AttackCollisionData data)
+        {
+            lock (Sync) return Contact(attacker, in data).Count < KaiSettings.MaxTargetsPerSwing;
+        }
+
+        internal static int GetHitCount(Agent attacker)
+        {
             lock (Sync)
-            {
-                SwingState state = GetOrResetState(attacker, in collisionData);
-                Touch(state, in collisionData);
-                return KaiSettings.MaxTargetsPerSwing <= 0 || state.HitCount < KaiSettings.MaxTargetsPerSwing;
-            }
+                return States.TryGetValue(attacker.Index, out Entry e) && ReferenceEquals(e.Agent, attacker)
+                    ? e.Window.Count : 0;
+        }
+    }
+
+    internal sealed class SwingObserver : MissionLogic
+    {
+        public override void OnMissionTick(float dt)
+        {
+            base.OnMissionTick(dt);
+            if (SubModule.CombatReady && KaiSettings.Enabled)
+                SwingTracker.ObservePlayer(Mission.MainAgent);
+            DebugLogger.Tick(dt);
         }
 
-        internal static int GetHitCount(Agent attacker, in AttackCollisionData collisionData)
+        public override void OnRemoveBehavior()
         {
-            if (attacker == null)
-                return 0;
-
-            lock (Sync)
-                return GetOrResetState(attacker, in collisionData).HitCount;
-        }
-
-        private static SwingState GetOrResetState(Agent attacker, in AttackCollisionData collisionData)
-        {
-            long now = DateTime.UtcNow.Ticks;
-            int slot = collisionData.AffectorWeaponSlotOrMissileIndex;
-
-            if (!States.TryGetValue(attacker.Index, out SwingState state))
-            {
-                state = NewState(slot, collisionData.AttackDirection, collisionData.AttackProgress, now);
-                States[attacker.Index] = state;
-                return state;
-            }
-
-            double elapsedMs = TimeSpan.FromTicks(now - state.LastTicks).TotalMilliseconds;
-            bool progressRestarted = collisionData.AttackProgress + 0.05f < state.LastProgress;
-            bool weaponChanged = slot != state.WeaponSlot;
-            bool directionChanged = collisionData.AttackDirection != state.AttackDirection && collisionData.AttackProgress < 0.35f;
-            bool timedOut = elapsedMs > SwingTimeoutMs;
-
-            if (progressRestarted || weaponChanged || directionChanged || timedOut)
-            {
-                state = NewState(slot, collisionData.AttackDirection, collisionData.AttackProgress, now);
-                States[attacker.Index] = state;
-            }
-
-            return state;
-        }
-
-        private static SwingState NewState(int slot, Agent.UsageDirection direction, float progress, long now)
-        {
-            return new SwingState
-            {
-                WeaponSlot = slot,
-                AttackDirection = direction,
-                LastProgress = progress,
-                LastTicks = now,
-                HitCount = 0
-            };
-        }
-
-        private static void Touch(SwingState state, in AttackCollisionData collisionData)
-        {
-            state.LastProgress = Math.Max(state.LastProgress, collisionData.AttackProgress);
-            state.LastTicks = DateTime.UtcNow.Ticks;
+            DebugLogger.Summary();
+            SwingTracker.Reset();
+            base.OnRemoveBehavior();
         }
     }
 }

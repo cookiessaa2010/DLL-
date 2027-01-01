@@ -7,48 +7,44 @@ namespace KaiCleave
 {
     internal static class TorCompatibility
     {
-        private static bool _patched;
-        private static bool _resolved;
+        internal static string Status { get; private set; } = "not-checked";
+        internal static void Reset() => Status = "not-checked";
 
-        internal static bool TryPatch(Harmony harmony)
+        internal static void TryPatch(Harmony harmony)
         {
-            if (_patched) return true;
-            if (_resolved) return true;
-            if (harmony == null) return false;
-
             try
             {
                 Type torType = AccessTools.TypeByName("TOR_Core.Models.TORAgentApplyDamageModel");
-                if (torType == null) return false;
-
-                MethodInfo target = torType.GetMethod(
-                    "DecideWeaponCollisionReaction",
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                MethodInfo postfix = AccessTools.Method(typeof(TorCompatibility), nameof(TorReactionPostfix));
-                if (target == null || postfix == null)
+                if (torType == null)
                 {
-                    DebugLogger.Write("TOR final-reaction patch target not found");
-                    return false;
+                    Status = "not-found";
+                    return;
                 }
-
+                MethodInfo postfix = AccessTools.Method(typeof(TorCompatibility), nameof(TorReactionPostfix));
+                var parameters = postfix.GetParameters();
+                Type[] signature = Array.ConvertAll(parameters, p => p.ParameterType);
+                MethodInfo target = torType.GetMethod("DecideWeaponCollisionReaction",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null, signature, null);
+                if (target == null || target.ReturnType != typeof(void) || target.IsAbstract)
+                {
+                    Status = "incompatible-signature";
+                    return;
+                }
                 if (target.DeclaringType != torType)
                 {
-                    _resolved = true;
-                    DebugLogger.Write("TOR final-reaction patch not required | inherited=" +
-                                      (target.DeclaringType != null ? target.DeclaringType.FullName : "unknown"));
-                    return true;
+                    Status = "inherited:" + target.DeclaringType?.FullName;
+                    return;
                 }
-
-                harmony.Patch(target, postfix: new HarmonyMethod(postfix));
-                _patched = true;
-                _resolved = true;
-                DebugLogger.Write("TOR final-reaction patch active: " + torType.FullName);
-                return true;
+                if (!SubModule.Installed(target, typeof(TorCompatibility), false))
+                    harmony.Patch(target, postfix: new HarmonyMethod(postfix));
+                Status = SubModule.Installed(target, typeof(TorCompatibility), false)
+                    ? "installed" : "missing-postfix";
             }
             catch (Exception ex)
             {
+                Status = "failed:" + ex.GetType().Name;
                 DebugLogger.Write("TOR patch failed: " + ex.GetType().Name + " " + ex.Message);
-                return false;
             }
         }
 
@@ -63,16 +59,17 @@ namespace KaiCleave
             float momentumRemaining,
             ref MeleeCollisionReaction colReaction)
         {
-            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            long started = DebugLogger.Begin(TraceStage.Tor);
             try
             {
                 CleaveReaction.Apply(in registeredBlow, in collisionData, attacker, defender,
-                    in attackerWeapon, momentumRemaining, ref colReaction, "TOR-final");
+                    in attackerWeapon, momentumRemaining, ref colReaction, TraceStage.Tor, isFatalHit);
             }
             finally
             {
-                DebugLogger.WriteTiming("tor-reaction", System.Diagnostics.Stopwatch.GetTimestamp() - started, attacker, defender);
+                DebugLogger.WriteTiming("tor-reaction", started, attacker, defender);
             }
         }
     }
 }
+

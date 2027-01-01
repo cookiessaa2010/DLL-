@@ -16,11 +16,11 @@ namespace KaiCleave
         internal static bool AllowThrusts = false;
         internal static bool AllowFriendlyTargets = false;
         internal static int MaxTargetsPerSwing = 12;
-        internal static bool DebugLogging = true;
+        internal static volatile bool DebugLogging = false;
         internal static bool ShowLoadMessage = true;
 
         // Heavy traversal is intentionally player-only through CoopRuntime.
-        // Shield continuation defaults ON for v0.3 testing; weapon-block/parry continuation is opt-in.
+        // Shield continuation defaults ON for heavy weapons; weapon-block/parry continuation is opt-in.
         internal static bool HeavyShieldContinue = true;
         internal static bool HeavyWeaponBlockContinue = false;
 
@@ -40,25 +40,21 @@ namespace KaiCleave
         internal static string ConfigPath { get; private set; }
         internal static string LogPath { get; private set; }
 
-        internal static void Load()
+        internal static string Load()
         {
-            ResolvePaths();
-
-            if (!File.Exists(ConfigPath))
-                File.WriteAllText(ConfigPath, BuildConfig());
-
-            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string raw in File.ReadAllLines(ConfigPath))
+            Dictionary<string, string> values;
+            string warning = null;
+            try
             {
-                string line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith("#") || line.StartsWith(";") || line.StartsWith("["))
-                    continue;
-
-                int eq = line.IndexOf('=');
-                if (eq <= 0)
-                    continue;
-
-                values[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+                ResolvePaths();
+                try { Lang.Load(ModuleRoot); }
+                catch (Exception ex) { warning = "LANGUAGE.current.txt: " + ex.GetType().Name; }
+                if (!File.Exists(ConfigPath)) ConfigFile.Save(ConfigPath, BuildConfig());
+                values = ConfigFile.Parse(File.ReadAllLines(ConfigPath, new UTF8Encoding(false, true)));
+            }
+            catch (Exception ex)
+            {
+                return "KaiCleave.ini: " + ex.GetType().Name;
             }
 
             Enabled = ReadBool(values, nameof(Enabled), Enabled);
@@ -84,19 +80,22 @@ namespace KaiCleave
             TwoHandedMace = ReadBool(values, nameof(TwoHandedMace), TwoHandedMace);
             Dagger = ReadBool(values, nameof(Dagger), Dagger);
             Pick = ReadBool(values, nameof(Pick), Pick);
+            return warning;
         }
 
-        internal static void Save()
+        internal static bool Save()
         {
             try
             {
                 ResolvePaths();
-                File.WriteAllText(ConfigPath, BuildConfig());
+                ConfigFile.Save(ConfigPath, BuildConfig());
                 DebugLogger.Write("settings saved | " + DescribeRuntimeSettings());
+                return true;
             }
             catch (Exception ex)
             {
-                DebugLogger.Write("settings save failed: " + ex.GetType().Name + " " + ex.Message);
+                DebugLogger.Write("settings save failed: " + ex.GetType().Name);
+                return false;
             }
         }
 
@@ -143,7 +142,14 @@ namespace KaiCleave
                    " heavyWeaponBlock=" + HeavyWeaponBlockContinue +
                    " friendly=" + AllowFriendlyTargets +
                    " thrusts=" + AllowThrusts +
-                   " debug=" + DebugLogging;
+                   " debug=" + DebugLogging +
+                   " playerOnly=" + PlayerOnly + " fullMomentum=" + FullMomentum +
+                   " forceSliced=" + ForceSlicedThrough +
+                   " 1hs=" + OneHandedSword + " 2hs=" + TwoHandedSword +
+                   " 1ha=" + OneHandedAxe + " 2ha=" + TwoHandedAxe +
+                   " 1hp=" + OneHandedPolearm + " 2hp=" + TwoHandedPolearm +
+                   " lgp=" + LowGripPolearm + " mace=" + Mace + " 2hm=" + TwoHandedMace +
+                   " dagger=" + Dagger + " pick=" + Pick;
         }
 
         private static void ResolvePaths()
@@ -170,7 +176,7 @@ namespace KaiCleave
         private static string BuildConfig()
         {
             var sb = new StringBuilder();
-            sb.AppendLine("# KaiCleave v0.3.0-heavy-block-ui");
+            sb.AppendLine("# KaiCleave " + SubModule.Version);
             sb.AppendLine("# Bannerlord 1.3.15.110062 / The Old Realms 1.3.15");
             sb.AppendLine("# Press F10 in game to change these settings without editing this file.");
             sb.AppendLine("# NPC cleave remains disabled by default. KaiTOR Coop always fails closed to player-owned attackers.");
@@ -190,7 +196,7 @@ namespace KaiCleave
             sb.AppendLine("AllowFriendlyTargets=" + AllowFriendlyTargets);
             sb.AppendLine();
             sb.AppendLine("[HeavyBlock]");
-            sb.AppendLine("# Applies only to two-handed weapons and polearms. One-handed weapons still stop on blocks.");
+            sb.AppendLine("# Applies only to two-handed weapons and polearms. One-handed swords and axes still stop on blocks.");
             sb.AppendLine("HeavyShieldContinue=" + HeavyShieldContinue);
             sb.AppendLine("# Weapon block/parry continuation is separate because it changes duel balance more strongly.");
             sb.AppendLine("HeavyWeaponBlockContinue=" + HeavyWeaponBlockContinue);
@@ -211,3 +217,4 @@ namespace KaiCleave
         }
     }
 }
+

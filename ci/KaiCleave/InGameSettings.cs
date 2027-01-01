@@ -31,35 +31,39 @@ namespace KaiCleave
             _menuOpen = true;
             var options = new List<InquiryElement>
             {
-                Entry("enabled", "Клив: " + OnOff(KaiSettings.Enabled),
-                    "Главный переключатель мода. Изменение применяется сразу."),
-                Entry("maxTargets", "Максимум целей за взмах: " + KaiSettings.MaxTargetsPerSwing,
-                    "Считаются только цели, получившие урон. Блок щитом или оружием лимит не расходует."),
-                Entry("shield", "Двуручное / древковое проходит через щит: " + OnOff(KaiSettings.HeavyShieldContinue),
-                    "Если включено, двуручное и древковое оружие может продолжить взмах после блока щитом. Одноручное оружие по-прежнему останавливается."),
-                Entry("weaponBlock", "Двуручное / древковое проходит через блок оружием: " + OnOff(KaiSettings.HeavyWeaponBlockContinue),
-                    "Если включено, двуручное и древковое оружие может продолжить взмах после блока оружием, парирования или chamber-блока. Сильнее влияет на баланс дуэлей."),
-                Entry("thrusts", "Клив колющими атаками: " + OnOff(KaiSettings.AllowThrusts),
-                    "Рекомендуется выключить. Обычный клив рассчитан на рубящие и вертикальные взмахи."),
-                Entry("friendly", "Удары по союзникам: " + OnOff(KaiSettings.AllowFriendlyTargets),
-                    "Рекомендуется выключить."),
-                Entry("weapons", "Классы оружия...",
-                    "Включение или отключение клива для отдельных классов оружия. Это не профиль урона и не снижение урона по цепочке."),
-                Entry("debug", "Отладочный лог: " + OnOff(KaiSettings.DebugLogging),
-                    "Асинхронный диагностический лог ударов, блоков и таймингов."),
-                Entry("loadMessage", "Сообщение при загрузке: " + OnOff(KaiSettings.ShowLoadMessage),
-                    "Показывать версию KaiCleave и режим работы при загрузке мода.")
+                Entry("enabled", Lang.Pick("Клив: ", "Cleave: ") + OnOff(KaiSettings.Enabled),
+                    Lang.Pick("Главный переключатель мода. Изменение применяется сразу.", "Master switch. Changes apply immediately.")),
+                Entry("momentum", Lang.Pick("Сохранять импульс: ", "Keep momentum: ") + OnOff(KaiSettings.FullMomentum),
+                    Lang.Pick("Сохраняет оставшийся импульс при допустимом контакте.", "Preserve remaining momentum on eligible contact.")),
+                Entry("reaction", Lang.Pick("Продолжать взмах: ", "Force swing continuation: ") + OnOff(KaiSettings.ForceSlicedThrough),
+                    Lang.Pick("Применяет SlicedThrough. Для полного отключения используйте Клив.", "Apply SlicedThrough. Use Cleave to disable the whole mod.")),
+                Entry("maxTargets", Lang.Pick("Максимум целей за взмах: ", "Targets per swing: ") + KaiSettings.MaxTargetsPerSwing,
+                    Lang.Pick("Считаются только цели, получившие урон. Блок щитом или оружием лимит не расходует.", "Only damaged targets count. Shield or weapon blocks do not use the target limit.")),
+                Entry("shield", Lang.Pick("Двуручное / древковое проходит через щит: ", "2H / polearm through shield: ") + OnOff(KaiSettings.HeavyShieldContinue),
+                    Lang.Pick("Для двуручного оружия и всех древковых, включая одноручный хват.", "For two-handed weapons and all polearms, including one-handed grip.")),
+                Entry("weaponBlock", Lang.Pick("Двуручное / древковое проходит через блок оружием: ", "2H / polearm through weapon block: ") + OnOff(KaiSettings.HeavyWeaponBlockContinue),
+                    Lang.Pick("Если включено, двуручное и древковое оружие может продолжить взмах после блока оружием, парирования или chamber-блока. Сильнее влияет на баланс дуэлей.", "When enabled, two-handed weapons and polearms may continue after a weapon block, parry or chamber. This affects duel balance more strongly.")),
+                Entry("thrusts", Lang.Pick("Клив колющими атаками: ", "Thrust cleave: ") + OnOff(KaiSettings.AllowThrusts),
+                    Lang.Pick("Рекомендуется выключить. Обычный клив рассчитан на рубящие и вертикальные взмахи.", "Recommended OFF. Normal cleave is intended for horizontal and vertical swings.")),
+                Entry("friendly", Lang.Pick("Удары по союзникам: ", "Friendly hits: ") + OnOff(KaiSettings.AllowFriendlyTargets),
+                    Lang.Pick("Рекомендуется выключить.", "Recommended OFF.")),
+                Entry("weapons", Lang.Pick("Классы оружия...", "Weapon classes"),
+                    Lang.Pick("Включение или отключение клива для отдельных классов оружия. Это не профиль урона и не снижение урона по цепочке.", "Enable or disable cleave by weapon class. This does not alter damage or reduce it along the hit chain.")),
+                Entry("debug", Lang.Pick("Отладочный лог: ", "Debug log: ") + OnOff(KaiSettings.DebugLogging),
+                    Lang.Pick("Асинхронный диагностический лог ударов, блоков и таймингов.", "Asynchronous diagnostic log for hits, blocks and timing.")),
+                Entry("loadMessage", Lang.Pick("Сообщение при загрузке: ", "Load message: ") + OnOff(KaiSettings.ShowLoadMessage),
+                    Lang.Pick("Показывать версию KaiCleave и режим работы при загрузке мода.", "Show KaiCleave version and mode when the module loads."))
             };
 
             MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
-                "KaiCleave v0.3.1 — Настройки",
-                "Изменения применяются сразу и сохраняются в KaiCleave.ini. Клив для NPC намеренно не добавлен.\n\nВыберите один пункт и нажмите ИЗМЕНИТЬ.",
+                "KaiCleave " + SubModule.Version + Lang.Pick(" — Настройки", " Settings"),
+                Lang.Pick("Выберите пункт и нажмите ИЗМЕНИТЬ. Настройки сохраняются в KaiCleave.ini.", "Select an option and press CHANGE. Settings are saved in KaiCleave.ini.") + "\n" + SubModule.StatusText,
                 options,
                 true,
                 1,
                 1,
-                "ИЗМЕНИТЬ",
-                "ЗАКРЫТЬ",
+                Lang.Pick("ИЗМЕНИТЬ", "CHANGE"),
+                Lang.Pick("ЗАКРЫТЬ", "CLOSE"),
                 OnRootSelected,
                 OnClosed));
         }
@@ -75,6 +79,15 @@ namespace KaiCleave
             {
                 case "enabled":
                     KaiSettings.Enabled = !KaiSettings.Enabled;
+                    SwingTracker.Reset();
+                    SaveAndReturn();
+                    break;
+                case "momentum":
+                    KaiSettings.FullMomentum = !KaiSettings.FullMomentum;
+                    SaveAndReturn();
+                    break;
+                case "reaction":
+                    KaiSettings.ForceSlicedThrough = !KaiSettings.ForceSlicedThrough;
                     SaveAndReturn();
                     break;
                 case "maxTargets":
@@ -100,7 +113,10 @@ namespace KaiCleave
                     OpenWeapons();
                     break;
                 case "debug":
+                    if (KaiSettings.DebugLogging) DebugLogger.Summary();
                     KaiSettings.DebugLogging = !KaiSettings.DebugLogging;
+                    if (KaiSettings.DebugLogging) SubModule.StartDiagnostics();
+                    else DebugLogger.FlushAndStop();
                     SaveAndReturn();
                     break;
                 case "loadMessage":
@@ -122,21 +138,21 @@ namespace KaiCleave
             {
                 options.Add(new InquiryElement(
                     value,
-                    (value == KaiSettings.MaxTargetsPerSwing ? "[ТЕКУЩЕЕ] " : string.Empty) + value + " целей",
+                    (value == KaiSettings.MaxTargetsPerSwing ? Lang.Pick("[ТЕКУЩЕЕ] ", "[CURRENT] ") : string.Empty) + value + Lang.Pick(" целей", " hits"),
                     null,
                     true,
-                    "Максимальное количество целей, которые могут получить урон за один отслеживаемый взмах."));
+                    Lang.Pick("Максимальное количество целей, которые могут получить урон за один отслеживаемый взмах.", "Maximum number of targets that may take damage during one tracked swing.")));
             }
 
             MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
-                "KaiCleave — Максимум целей",
-                "Выберите максимальное количество целей, получающих урон за один взмах.",
+                Lang.Pick("KaiCleave — Максимум целей", "KaiCleave - Target cap"),
+                Lang.Pick("Выберите максимальное количество целей, получающих урон за один взмах.", "Choose the max targets that can take damage from one swing."),
                 options,
                 true,
                 1,
                 1,
-                "УСТАНОВИТЬ",
-                "НАЗАД",
+                Lang.Pick("УСТАНОВИТЬ", "SET"),
+                Lang.Pick("НАЗАД", "BACK"),
                 selected =>
                 {
                     _menuOpen = false;
@@ -158,28 +174,28 @@ namespace KaiCleave
             _menuOpen = true;
             var options = new List<InquiryElement>
             {
-                WeaponEntry("1hs", "Одноручный меч", KaiSettings.OneHandedSword),
-                WeaponEntry("2hs", "Двуручный меч", KaiSettings.TwoHandedSword),
-                WeaponEntry("1ha", "Одноручный топор", KaiSettings.OneHandedAxe),
-                WeaponEntry("2ha", "Двуручный топор", KaiSettings.TwoHandedAxe),
-                WeaponEntry("1hp", "Одноручное древковое", KaiSettings.OneHandedPolearm),
-                WeaponEntry("2hp", "Двуручное древковое", KaiSettings.TwoHandedPolearm),
-                WeaponEntry("lgp", "Древковое с низким хватом", KaiSettings.LowGripPolearm),
-                WeaponEntry("mace", "Булава", KaiSettings.Mace),
-                WeaponEntry("2hm", "Двуручная булава", KaiSettings.TwoHandedMace),
-                WeaponEntry("dagger", "Кинжал", KaiSettings.Dagger),
-                WeaponEntry("pick", "Кирка", KaiSettings.Pick)
+                WeaponEntry("1hs", Lang.Pick("Одноручный меч", "1H sword"), KaiSettings.OneHandedSword),
+                WeaponEntry("2hs", Lang.Pick("Двуручный меч", "2H sword"), KaiSettings.TwoHandedSword),
+                WeaponEntry("1ha", Lang.Pick("Одноручный топор", "1H axe"), KaiSettings.OneHandedAxe),
+                WeaponEntry("2ha", Lang.Pick("Двуручный топор", "2H axe"), KaiSettings.TwoHandedAxe),
+                WeaponEntry("1hp", Lang.Pick("Одноручное древковое", "1H polearm"), KaiSettings.OneHandedPolearm),
+                WeaponEntry("2hp", Lang.Pick("Двуручное древковое", "2H polearm"), KaiSettings.TwoHandedPolearm),
+                WeaponEntry("lgp", Lang.Pick("Древковое с низким хватом", "Low-grip polearm"), KaiSettings.LowGripPolearm),
+                WeaponEntry("mace", Lang.Pick("Булава", "Mace"), KaiSettings.Mace),
+                WeaponEntry("2hm", Lang.Pick("Двуручная булава", "Two-handed mace"), KaiSettings.TwoHandedMace),
+                WeaponEntry("dagger", Lang.Pick("Кинжал", "Dagger"), KaiSettings.Dagger),
+                WeaponEntry("pick", Lang.Pick("Кирка", "Pick"), KaiSettings.Pick)
             };
 
             MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
-                "KaiCleave — Классы оружия",
-                "Выберите один класс оружия и нажмите ПЕРЕКЛЮЧИТЬ.",
+                Lang.Pick("KaiCleave — Классы оружия", "KaiCleave - Weapons"),
+                Lang.Pick("Выберите один класс оружия и нажмите ПЕРЕКЛЮЧИТЬ.", "Select one weapon class and press TOGGLE."),
                 options,
                 true,
                 1,
                 1,
-                "ПЕРЕКЛЮЧИТЬ",
-                "НАЗАД",
+                Lang.Pick("ПЕРЕКЛЮЧИТЬ", "TOGGLE"),
+                Lang.Pick("НАЗАД", "BACK"),
                 OnWeaponSelected,
                 OnBack));
         }
@@ -208,15 +224,7 @@ namespace KaiCleave
                 case "pick": KaiSettings.Pick = !KaiSettings.Pick; break;
             }
 
-            KaiSettings.Save();
-            OpenWeaponsDeferred();
-        }
-
-        private static void OpenWeaponsDeferred()
-        {
-            // Native inquiries close on the same UI tick. Re-open through the root on the next tick
-            // to avoid stacking screens, then the user can enter Weapon Classes again.
-            _reopenRoot = true;
+            SaveAndReturn();
         }
 
         private static InquiryElement Entry(string id, string title, string hint)
@@ -226,18 +234,21 @@ namespace KaiCleave
 
         private static InquiryElement WeaponEntry(string id, string name, bool enabled)
         {
-            return Entry(id, name + ": " + OnOff(enabled), "Переключить клив для этого класса оружия.");
+            return Entry(id, name + ": " + OnOff(enabled), Lang.Pick("Переключить клив для этого класса оружия.", "Toggle cleave for this weapon class."));
         }
 
         private static string OnOff(bool value)
         {
-            return value ? "ВКЛ" : "ВЫКЛ";
+            return value ? Lang.Pick("ВКЛ", "ON") : Lang.Pick("ВЫКЛ", "OFF");
         }
 
         private static void SaveAndReturn()
         {
-            KaiSettings.Save();
-            InformationManager.DisplayMessage(new InformationMessage("[KaiCleave] Настройки сохранены | " + KaiSettings.DescribeRuntimeSettings()));
+            bool ok = KaiSettings.Save();
+            string message = ok
+                ? Lang.Pick("Настройки сохранены.", "Settings saved.")
+                : Lang.Pick("Ошибка записи KaiCleave.ini. Изменения действуют до выхода.", "Could not save KaiCleave.ini. Changes are temporary.");
+            InformationManager.DisplayMessage(new InformationMessage("[KaiCleave] " + message));
             _reopenRoot = true;
         }
 
@@ -253,3 +264,4 @@ namespace KaiCleave
         }
     }
 }
+
